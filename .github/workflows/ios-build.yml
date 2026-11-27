@@ -4,9 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - master
       - ios-port
   pull_request:
     branches:
+      - master
       - ios-port
 
 env:
