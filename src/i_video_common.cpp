@@ -32,6 +32,10 @@
 #include "doomstat.h" // kill
 #include "s_sound.h"  // kill
 #include "sdl/ogl_sdl.h"
+#ifdef SRB2_IOS
+#include <SDL3/SDL.h>
+extern bool g_ios_backgrounded;
+#endif
 #include "st_stuff.h" // kill
 
 // Legacy FinishUpdate Draws
@@ -216,6 +220,12 @@ void I_StartDisplayUpdate(void)
 		return;
 	}
 
+#ifdef SRB2_IOS
+	if (g_ios_backgrounded)
+	{
+		return;
+	}
+#endif
 	rhi::Rhi* rhi = sys::get_rhi(sys::g_current_rhi);
 
 	if (rhi == nullptr)
@@ -262,6 +272,22 @@ void I_FinishUpdate(void)
 	rhi->pop_render_pass();
 
 	rhi->push_default_render_pass(true);
+
+#ifdef SRB2_IOS
+	{
+		SDL_Window* cur_win = SDL_GL_GetCurrentWindow();
+		if (cur_win != nullptr)
+		{
+			int pw = 0, ph = 0;
+			SDL_GetWindowSizeInPixels(cur_win, &pw, &ph);
+			if (pw > 0 && ph > 0)
+			{
+				vid.realwidth = static_cast<uint32_t>(pw);
+				vid.realheight = static_cast<uint32_t>(ph);
+			}
+		}
+	}
+#endif
 
 	// Upscale draw the backbuffer (with postprocessing maybe?)
 	if (cv_scr_scale.value != FRACUNIT)

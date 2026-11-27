@@ -14,6 +14,9 @@
 #include <memory>
 
 #include <SDL3/SDL.h>
+#ifdef SRB2_IOS
+#include "ios/ios_bridge.h"
+#endif
 #include <tracy/tracy/Tracy.hpp>
 
 #include "../audio/chunk_load.hpp"
@@ -341,6 +344,9 @@ void initialize_sound()
 	desired.channels = 2;
 	desired.freq = 44100;
 
+#ifdef SRB2_IOS
+	IOS_ConfigureAudioSession();
+#endif
 	if ((g_output_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &desired, audio_callback, nullptr)) == 0)
 	{
 		CONS_Alert(CONS_ERROR, "Failed to open SDL Audio device: %s\n", SDL_GetError());
@@ -400,6 +406,18 @@ void I_StartupSound(void)
 	if (!sound_started)
 		initialize_sound();
 }
+
+#ifdef SRB2_IOS
+extern "C" void I_IOS_SetAudioStreamPaused(bool paused)
+{
+	if (!g_output_stream)
+		return;
+	if (paused)
+		SDL_PauseAudioStreamDevice(g_output_stream);
+	else
+		SDL_ResumeAudioStreamDevice(g_output_stream);
+}
+#endif
 
 void I_ShutdownSound(void)
 {

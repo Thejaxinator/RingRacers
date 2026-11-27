@@ -55,7 +55,11 @@ struct std::hash<srb2::rhi::Gl2FramebufferKey>
 	}
 };
 
+#ifdef SRB2_RHI_GLES2
+struct GladGLES2Context;
+#else
 struct GladGLContext;
+#endif
 
 namespace srb2::rhi
 {
@@ -110,7 +114,12 @@ class Gl2Rhi final : public Rhi
 {
 	std::unique_ptr<Gl2Platform> platform_;
 
+#ifdef SRB2_RHI_GLES2
+	std::unique_ptr<GladGLES2Context> gl_;
+#else
 	std::unique_ptr<GladGLContext> gl_;
+#endif
+	uint32_t default_fbo_ = 0;
 
 	Slab<Gl2Texture> texture_slab_;
 	Slab<Gl2Buffer> buffer_slab_;

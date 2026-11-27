@@ -1,0 +1,86 @@
+name: Build iOS (.ipa)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ios-port
+  pull_request:
+    branches:
+      - ios-port
+
+env:
+  VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+  VCPKG_TARGET_TRIPLET: arm64-ios
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          brew install ninja cmake pkg-config
+
+      - name: Setup vcpkg
+        run: |
+          if [ ! -d "$VCPKG_ROOT" ]; then
+            git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+          fi
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+
+      - name: Cache vcpkg arm64-ios binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+            build/xcode-arm64_ios_vcpkg-release/vcpkg_installed
+          key: vcpkg-arm64-ios-${{ hashFiles('vcpkg.json', 'cmake/ios-arm64.toolchain.cmake', 'thirdparty/overlay-ports/**') }}
+          restore-keys: |
+            vcpkg-arm64-ios-
+
+      - name: Configure CMake (iOS arm64 Xcode)
+        run: |
+          cmake --preset xcode-arm64_ios_vcpkg-release \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED=NO \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY=""
+
+      - name: Build unsigned RingRacers.app
+        run: |
+          cmake --build --preset xcode-arm64_ios_vcpkg-release -- \
+            -sdk iphoneos \
+            -arch arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package unsigned RingRacers-iOS.ipa
+        run: |
+          APP_PATH=$(find build/xcode-arm64_ios_vcpkg-release -maxdepth 4 -name "RingRacers.app" -type d | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Error: RingRacers.app bundle not found!"
+            find build/xcode-arm64_ios_vcpkg-release -maxdepth 4 -name "*.app"
+            exit 1
+          fi
+          echo "Found app bundle: $APP_PATH"
+          rm -rf ipa_staging RingRacers-iOS.ipa
+          mkdir -p ipa_staging/Payload
+          cp -R "$APP_PATH" ipa_staging/Payload/RingRacers.app
+          cd ipa_staging
+          zip -r -9 ../RingRacers-iOS.ipa Payload
+          cd ..
+          ls -lh RingRacers-iOS.ipa
+
+      - name: Upload unsigned .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RingRacers-iOS-arm64-unsigned
+          path: RingRacers-iOS.ipa
+          retention-days: 30

@@ -17,7 +17,11 @@
 #include <utility>
 
 #include <fmt/format.h>
+#ifdef SRB2_RHI_GLES2
+#include <glad/gles2.h>
+#else
 #include <glad/gl.h>
+#endif
 #include <glm/gtc/type_ptr.hpp>
 
 #include "../../core/vector.hpp"
@@ -51,6 +55,16 @@ constexpr GLenum map_pixel_format(rhi::PixelFormat format)
 {
 	switch (format)
 	{
+#ifdef SRB2_RHI_GLES2
+	case rhi::PixelFormat::kR8:
+		return GL_LUMINANCE;
+	case rhi::PixelFormat::kRG8:
+		return GL_LUMINANCE_ALPHA;
+	case rhi::PixelFormat::kRGB8:
+		return GL_RGB;
+	case rhi::PixelFormat::kRGBA8:
+		return GL_RGBA;
+#else
 	case rhi::PixelFormat::kR8:
 		return GL_LUMINANCE8;
 	case rhi::PixelFormat::kRG8:
@@ -59,6 +73,7 @@ constexpr GLenum map_pixel_format(rhi::PixelFormat format)
 		return GL_RGB8;
 	case rhi::PixelFormat::kRGBA8:
 		return GL_RGBA8;
+#endif
 	case rhi::PixelFormat::kDepth16:
 		return GL_DEPTH_COMPONENT16;
 	case rhi::PixelFormat::kStencil8:
@@ -150,6 +165,16 @@ constexpr GLenum map_internal_texture_format(rhi::TextureFormat format)
 {
 	switch (format)
 	{
+#ifdef SRB2_RHI_GLES2
+	case rhi::TextureFormat::kRGBA:
+		return GL_RGBA;
+	case rhi::TextureFormat::kRGB:
+		return GL_RGB;
+	case rhi::TextureFormat::kLuminance:
+		return GL_LUMINANCE;
+	case rhi::TextureFormat::kLuminanceAlpha:
+		return GL_LUMINANCE_ALPHA;
+#else
 	case rhi::TextureFormat::kRGBA:
 		return GL_RGBA8;
 	case rhi::TextureFormat::kRGB:
@@ -158,6 +183,7 @@ constexpr GLenum map_internal_texture_format(rhi::TextureFormat format)
 		return GL_LUMINANCE8;
 	case rhi::TextureFormat::kLuminanceAlpha:
 		return GL_LUMINANCE8_ALPHA8;
+#endif
 	default:
 		return GL_ZERO;
 	}
@@ -604,8 +630,16 @@ Gl2Platform::~Gl2Platform() = default;
 
 Gl2Rhi::Gl2Rhi(std::unique_ptr<Gl2Platform>&& platform, GlLoadFunc load_func) : platform_(std::move(platform))
 {
+#ifdef SRB2_RHI_GLES2
+	gl_ = std::make_unique<GladGLES2Context>();
+	gladLoadGLES2Context(gl_.get(), load_func);
+#else
 	gl_ = std::make_unique<GladGLContext>();
 	gladLoadGLContext(gl_.get(), load_func);
+#endif
+	GLint initial_fbo = 0;
+	gl_->GetIntegerv(GL_FRAMEBUFFER_BINDING, &initial_fbo);
+	default_fbo_ = static_cast<uint32_t>(initial_fbo);
 }
 
 Gl2Rhi::~Gl2Rhi() = default;
@@ -810,7 +844,15 @@ rhi::Handle<rhi::Renderbuffer> Gl2Rhi::create_renderbuffer(const rhi::Renderbuff
 
 	// For reference, D32FS8 at 4k requires 64 MiB of linear memory. D24S8 is 32 MiB.
 
+#ifdef SRB2_RHI_GLES2
+	#ifdef GL_DEPTH24_STENCIL8_OES
+	gl_->RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8_OES, desc.width, desc.height);
+	#else
+	gl_->RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, desc.width, desc.height);
+	#endif
+#else
 	gl_->RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, desc.width, desc.height);
+#endif
 	GL_ASSERT;
 
 	Gl2Renderbuffer rb;
@@ -989,7 +1031,7 @@ void Gl2Rhi::apply_default_framebuffer(bool clear)
 {
 	const Rect fb_rect = platform_->get_default_framebuffer_dimensions();
 
-	gl_->BindFramebuffer(GL_FRAMEBUFFER, 0);
+	gl_->BindFramebuffer(GL_FRAMEBUFFER, default_fbo_);
 	GL_ASSERT;
 	gl_->Disable(GL_SCISSOR_TEST);
 	GL_ASSERT;
@@ -999,7 +1041,11 @@ void Gl2Rhi::apply_default_framebuffer(bool clear)
 	if (clear)
 	{
 		gl_->ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+#ifdef SRB2_RHI_GLES2
+		gl_->ClearDepthf(1.0f);
+#else
 		gl_->ClearDepth(1.0f);
+#endif
 		gl_->ClearStencil(0);
 		gl_->Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 		GL_ASSERT;
@@ -1054,7 +1100,11 @@ void Gl2Rhi::apply_framebuffer(const RenderPassBeginInfo& info, bool allow_clear
 
 	if (info.depth_load_op == rhi::AttachmentLoadOp::kClear)
 	{
+#ifdef SRB2_RHI_GLES2
+		gl_->ClearDepthf(1.f);
+#else
 		gl_->ClearDepth(1.f);
+#endif
 		clear_bits |= GL_DEPTH_BUFFER_BIT;
 	}
 	if (info.stencil_load_op == rhi::AttachmentLoadOp::kClear)
@@ -1435,9 +1485,11 @@ void Gl2Rhi::set_rasterizer_state(const RasterizerStateDesc& desc)
 
 	// We never use fixed func alpha test, but Legacy GL does, so it has to be turned off.
 	// Note that Core profile and GLES 2+ don't have this at all.
+#ifndef SRB2_RHI_GLES2
 	gl_->Disable(GL_ALPHA_TEST);
 	GL_ASSERT;
 	gl_->AlphaFunc(GL_ALWAYS, 0);
+#endif
 	GL_ASSERT;
 }
 
@@ -1512,7 +1564,9 @@ void Gl2Rhi::read_pixels(const Rect& rect, PixelFormat format, std::span<std::by
 	SRB2_ASSERT(rect.y + rect.h <= src_dim.h);
 
 	GLenum read_buffer = is_back ? GL_BACK_LEFT : GL_COLOR_ATTACHMENT0;
+#ifndef SRB2_RHI_GLES2
 	gl_->ReadBuffer(read_buffer);
+#endif
 	GL_ASSERT;
 
 	gl_->ReadPixels(rect.x, rect.y, rect.w, rect.h, layout, type, out.data());
@@ -1675,7 +1729,9 @@ void Gl2Rhi::copy_framebuffer_to_texture(
 	SRB2_ASSERT(src_region.y + src_region.h <= src_dim.h);
 
 	GLenum read_buffer = is_back ? GL_BACK_LEFT : GL_COLOR_ATTACHMENT0;
+#ifndef SRB2_RHI_GLES2
 	gl_->ReadBuffer(read_buffer);
+#endif
 	GL_ASSERT;
 
 	gl_->BindTexture(GL_TEXTURE_2D, tex.texture);

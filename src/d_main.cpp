@@ -46,6 +46,9 @@
 #include "w_wad.h"
 #include "z_zone.h"
 #include "d_main.h"
+#ifdef SRB2_IOS
+#include "sdl/ios/ios_bridge.h"
+#endif
 #include "d_netfil.h"
 #include "m_cheat.h"
 #include "y_inter.h"
@@ -1420,6 +1423,10 @@ static void IdentifyVersion(void)
 	// Load the IWAD
 	if (! AddIWAD())
 	{
+#ifdef SRB2_IOS
+		const char *docs = IOS_GetDocumentsPath();
+		IOS_ShowMissingAssetsAlert(docs && docs[0] ? docs : srb2waddir);
+#endif
 		I_Error("\"bios.pk3\" not found! Expected in %s\n", srb2waddir);
 	}
 
@@ -2309,6 +2316,9 @@ const char *D_Home(void)
 
 #ifdef ANDROID
 	return "/data/data/org.srb2/";
+#endif
+#ifdef SRB2_IOS
+	return IOS_GetDocumentsPath();
 #endif
 
 	if (M_CheckParm("-home") && M_IsNextParm())

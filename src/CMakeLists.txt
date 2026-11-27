@@ -258,7 +258,9 @@ if("${CMAKE_SYSTEM_NAME}" MATCHES "Linux")
 	endif()
 endif()
 
-if("${CMAKE_SYSTEM_NAME}" MATCHES "Darwin")
+if(IOS)
+	target_compile_definitions(SRB2SDL2 PRIVATE -DSRB2_IOS -DSRB2_RHI_GLES2)
+elseif("${CMAKE_SYSTEM_NAME}" MATCHES "Darwin")
 	target_compile_definitions(SRB2SDL2 PRIVATE -DMACOSX)
 endif()
 

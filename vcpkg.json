@@ -9,15 +9,32 @@
       "platform": "windows"
     },
     "curl",
-    "libogg",
+    {
+      "name": "libogg",
+      "platform": "!ios"
+    },
     "libpng",
-    "libvorbis",
-    "libvpx",
-    "libyuv",
+    {
+      "name": "libvorbis",
+      "platform": "!ios"
+    },
+    {
+      "name": "libvpx",
+      "platform": "!ios"
+    },
+    {
+      "name": "libyuv",
+      "platform": "!ios"
+    },
     "opus",
     {
       "name": "sdl3",
-      "features": ["vulkan"]
+      "features": ["vulkan"],
+      "platform": "!ios"
+    },
+    {
+      "name": "sdl3",
+      "platform": "ios"
     },
     "zlib"
   ]

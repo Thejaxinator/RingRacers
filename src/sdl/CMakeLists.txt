@@ -21,7 +21,34 @@ if("${CMAKE_SYSTEM_NAME}" MATCHES Windows)
 		../win32/Srb2win.rc)
 endif()
 
-if("${CMAKE_SYSTEM_NAME}" MATCHES Darwin)
+if(IOS)
+	target_sources(SRB2SDL2 PRIVATE
+		ios/ios_bridge.h
+		ios/ios_bridge.mm
+		ios/TouchControlsOverlay.h
+		ios/TouchControlsOverlay.mm
+	)
+	set_source_files_properties(
+		ios/ios_bridge.mm
+		ios/TouchControlsOverlay.mm
+		PROPERTIES COMPILE_OPTIONS "-fobjc-arc"
+	)
+	target_link_libraries(SRB2SDL2 PRIVATE
+		"-framework Foundation"
+		"-framework UIKit"
+		"-framework AVFoundation"
+		"-framework AudioToolbox"
+		"-framework CoreAudio"
+		"-framework GameController"
+		"-framework CoreHaptics"
+		"-framework OpenGLES"
+		"-framework QuartzCore"
+		"-framework Metal"
+		"-framework CoreGraphics"
+		"-framework CoreMotion"
+		"-framework CoreFoundation"
+	)
+elseif("${CMAKE_SYSTEM_NAME}" MATCHES Darwin)
 	set(MACOSX_BUNDLE_ICON_FILE Srb2mac.icns)
 	set_source_files_properties(macosx/Srb2mac.icns PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 	target_sources(SRB2SDL2 PRIVATE
@@ -31,16 +58,13 @@ if("${CMAKE_SYSTEM_NAME}" MATCHES Darwin)
 		macosx/mac_resources.h
 		macosx/Srb2mac.icns
 	)
-endif()
 
-if("${CMAKE_SYSTEM_NAME}" MATCHES Darwin)
 	find_library(CORE_FOUNDATION_LIBRARY "CoreFoundation")
 	target_link_libraries(SRB2SDL2 PRIVATE
 		${CORE_FOUNDATION_LIBRARY}
 	)
 
 	# Configure the app bundle icon and plist properties
-	target_sources(SRB2SDL2 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/macosx/Srb2mac.icns")
 	set_target_properties(SRB2SDL2 PROPERTIES
 		MACOSX_BUNDLE_ICON_FILE "Srb2mac"
 		MACOSX_BUNDLE_BUNDLE_NAME "Dr. Robotnik's Ring Racers"

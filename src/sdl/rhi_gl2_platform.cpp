@@ -96,6 +96,19 @@ static srb2::Vector<srb2::String> get_sources_from_glsllist_lump(const char* lum
 			throw std::runtime_error(fmt::format("Unable to read glsl source lump lump {}", line));
 		}
 
+#ifdef SRB2_RHI_GLES2
+		{
+			size_t ver_pos = source_lump.find("#version 120");
+			if (ver_pos != srb2::String::npos)
+			{
+				source_lump.replace(ver_pos, 12, "#version 100\nprecision highp float;");
+			}
+			else if (source_lump.find("precision ") == srb2::String::npos)
+			{
+				source_lump.insert(0, "precision highp float;\n");
+			}
+		}
+#endif
 		sources.emplace_back(source_lump);
 	}
 

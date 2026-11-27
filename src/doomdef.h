@@ -437,7 +437,9 @@ enum {
 };
 
 // Name of local directory for config files and savegames
-#if (((defined (__unix__) && !defined (MSDOS)) || defined (UNIXCOMMON)) && !defined (__CYGWIN__)) && !defined (__APPLE__)
+#if defined(SRB2_IOS)
+// On iOS, srb2home maps directly to the app's Documents/ folder (Files app root)
+#elif (((defined (__unix__) && !defined (MSDOS)) || defined (UNIXCOMMON)) && !defined (__CYGWIN__)) && !defined (__APPLE__)
 #define DEFAULTDIR ".ringracers"
 #else
 #define DEFAULTDIR "ringracers"

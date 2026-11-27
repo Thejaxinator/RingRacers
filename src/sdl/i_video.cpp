@@ -68,6 +68,12 @@
 #include "../r_main.h"
 #include "../lua_hook.h"
 #include "sdlmain.h"
+#ifdef SRB2_IOS
+#include "ios/ios_bridge.h"
+#include "../z_zone.h"
+#include "../m_misc.h"
+bool g_ios_backgrounded = false;
+#endif
 #include "../i_system.h"
 #ifdef HWRENDER
 #include "../hardware/hw_main.h"
@@ -1002,11 +1008,41 @@ void I_GetEvent(void)
 
 			case SDL_EVENT_GAMEPAD_ADDED:
 				Impl_HandleControllerDeviceAddedEvent(evt.gdevice);
+#ifdef SRB2_IOS
+				IOS_UpdateTouchOverlayVisibility();
+#endif
 				break;
 
 			case SDL_EVENT_GAMEPAD_REMOVED:
 				Impl_HandleControllerDeviceRemovedEvent(evt.gdevice);
+#ifdef SRB2_IOS
+				IOS_UpdateTouchOverlayVisibility();
+#endif
 				break;
+
+#ifdef SRB2_IOS
+			case SDL_EVENT_WILL_ENTER_BACKGROUND:
+				g_ios_backgrounded = true;
+				IOS_SetAudioSessionActive(false);
+				M_SaveConfig(NULL);
+				break;
+
+			case SDL_EVENT_DID_ENTER_FOREGROUND:
+				g_ios_backgrounded = false;
+				IOS_SetAudioSessionActive(true);
+				IOS_UpdateTouchOverlayVisibility();
+				break;
+
+			case SDL_EVENT_LOW_MEMORY:
+				Z_FreeTags(PU_CACHE, PU_CACHE);
+				break;
+
+			case SDL_EVENT_TERMINATING:
+				g_ios_backgrounded = true;
+				M_SaveConfig(NULL);
+				I_Quit();
+				break;
+#endif
 
 			case SDL_EVENT_QUIT:
 				LUA_HookBool(true, HOOK(GameQuit));
@@ -1305,8 +1341,14 @@ static bool Impl_CreateContext(void)
 	if (!sdlglcontext)
 	{
 		SDL_GL_ResetAttributes();
+#ifdef SRB2_RHI_GLES2
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#else
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+#endif
 		sdlglcontext = SDL_GL_CreateContext(window);
 	}
 	if (sdlglcontext == NULL)
@@ -1446,11 +1488,15 @@ static bool Impl_CreateWindow(bool fullscreen)
 	if (window != NULL)
 		return false;
 
+#ifdef SRB2_IOS
+	flags |= SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#else
 	if (fullscreen)
 		flags |= SDL_WINDOW_FULLSCREEN;
 
 	if (borderlesswindow)
 		flags |= SDL_WINDOW_BORDERLESS;
+#endif
 
 	// RHI: always create window as OPENGL
 	flags |= SDL_WINDOW_OPENGL;
@@ -1465,14 +1511,23 @@ static bool Impl_CreateWindow(bool fullscreen)
 		return false;
 	}
 
+#ifndef SRB2_IOS
 	if (!fullscreen)
 	{
 		SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 	}
 
 	Impl_SetWindowIcon();
+#endif
 
-	return Impl_CreateContext();
+	bool ok = Impl_CreateContext();
+#ifdef SRB2_IOS
+	if (ok)
+	{
+		IOS_AttachTouchOverlay(window);
+	}
+#endif
+	return ok;
 }
 
 static void Impl_SetWindowIcon(void)

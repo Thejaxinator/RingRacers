@@ -109,7 +109,7 @@ typedef LPVOID (WINAPI *p_MapViewOfFile) (HANDLE, DWORD, DWORD, DWORD, SIZE_T);
 #endif
 #endif
 
-#if (defined (__unix__) && !defined (_MSDOS)) || (defined (UNIXCOMMON) && !defined(__APPLE__))
+#if ((defined (__unix__) && !defined (_MSDOS)) || (defined (UNIXCOMMON) && !defined(__APPLE__))) && !defined(SRB2_IOS)
 #include <errno.h>
 #include <sys/wait.h>
 #define NEWSIGNALHANDLER
@@ -136,7 +136,9 @@ typedef LPVOID (WINAPI *p_MapViewOfFile) (HANDLE, DWORD, DWORD, DWORD, SIZE_T);
 #define O_BINARY 0
 #endif
 
-#ifdef __APPLE__
+#if defined(SRB2_IOS)
+#include "ios/ios_bridge.h"
+#elif defined(__APPLE__)
 #include "macosx/mac_resources.h"
 #endif
 
@@ -197,7 +199,7 @@ static char returnWadPath[256];
 
 #include "../k_menu.h"
 
-#ifdef MAC_ALERT
+#if defined(MAC_ALERT) && !defined(SRB2_IOS)
 #include "macosx/mac_alert.h"
 #endif
 
@@ -2427,7 +2429,20 @@ static const char *locateWad(void)
 	}
 #endif
 
-#ifdef __APPLE__
+#if defined(SRB2_IOS)
+	{
+		const char *docs = IOS_GetDocumentsPath();
+		if (docs && docs[0])
+		{
+			snprintf(returnWadPath, sizeof(returnWadPath), "%s", docs);
+			I_OutputMsg(",%s", returnWadPath);
+			if (isWadPathOk(returnWadPath))
+			{
+				return returnWadPath;
+			}
+		}
+	}
+#elif defined(__APPLE__)
 	OSX_GetResourcesPath(returnWadPath);
 	I_OutputMsg(",%s", returnWadPath);
 	if (isWadPathOk(returnWadPath))
